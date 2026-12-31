@@ -111,6 +111,8 @@ const thumb=id=>`<button class="th" data-doc="${id}" aria-label="書類を見る
 const left=d=>{const w=WEB[d.id];return w[2]?Math.round(Date.UTC(+d.date.slice(0,4),+d.date.slice(5,7)+2,+d.date.slice(8,10))/864e5)-day(TODAY):null}; // 発信日から3か月
 const order=['w07','w06','w01','w02','w03','w05','w04','w08'].map(base);
 const T=(h,l)=>`<div><h1>${h}</h1><p class="lead">${l}</p></div>`;
+const undone=()=>visible().filter(d=>!d.read).length+order.length-S.got.length;
+const wall=()=>{const g=S.got.length<order.length;return `<div class="hd">${T('先に手順1と2を終えてください','請求書を保存して内容を読み取ると、ここで自動で照合されます。')}</div><button class="b p" data-go="${g?0:1}">${g?'1 請求書を保存':'2 内容を読み取る'}へ戻る</button>`};
 const pages=[
 ()=>{const todo=order.filter(d=>!S.got.includes(d.id)),links=todo.filter(d=>WEB[d.id][1]),mail=todo.filter(d=>!WEB[d.id][1]);const g=visible().filter(d=>d.kind=='pdf'),fo={};g.forEach(d=>{const q=doc(d.id);(fo[d.date.slice(0,7)]??=[]).push(q)});
 return`<div class="hd">${T(todo.length?`まだ保存していない請求書が${todo.reduce((s,d)=>s+n1(d),0)}件あります`:'請求書をすべて保存しました','サイトやメールに分かれている請求書を、1か所に保存します。')}<div class="a">${mail.length?`<button class="b" data-a="mail">メールの添付を保存（${mail.length}件）</button>`:''}${links.length?`<button class="b p" data-web="${links[0].id}">請求書を順に開く</button>`:''}${todo.length?'':'<button class="b p" data-go="1">次へ：内容を読み取る</button>'}</div></div>
@@ -119,9 +121,9 @@ return`<div class="hd">${T(todo.length?`まだ保存していない請求書が$
 ()=>{const ds=visible(),un=ds.filter(d=>!d.read),q=ds.filter(d=>issue(d)).length;
 return`<div class="hd">${T(un.length?`領収書・請求書 ${un.length}枚を読み取ります`:q?`${ds.length}枚を読み取りました。${q}枚は確認が必要です`:`${ds.length}枚の読み取りが終わりました`,un.length?'日付・店名・金額・消費税を、画像から自動で書き出します。':'画像を押すと、読み取った内容を確かめて直せます。')}<div class="a"><button class="b" data-a="add">画像・PDFを追加</button>${un.length?`<button class="b p" data-a="read" ${busy?'disabled':''}>まとめて読み取る</button>`:'<button class="b p" data-go="2">次へ：カード明細と照合</button>'}</div></div>
 <div class="gal">${ds.map(d=>{const i=issue(d);return`<button class="dc ${['d07','d10'].includes(d.id)||!POS[d.id]?'wd':''}" data-doc="${d.id}"><span class="im" id="im-${d.id}">${src(d.id)?`<img src="${src(d.id)}" alt="${esc(d.vendor)}の書類">`:''}</span><span class="c">${d.read?`<b><i>${esc(d.vendor||'未入力')}</i><span>${yen(d.total)}</span></b><small><span>${md(d.date)}</span>${i?`<span class="t r">${i}</span>`:d.kbn?`<span class="t">${d.kbn=='販'?'販管費':'工事原価'}</span>`:''}</small>`:'<b><i>未読み取り</i></b><small></small>'}</span></button>`}).join('')}</div>`},
-()=>{const rs=rows(),no=rs.filter(r=>r.st=='no'),{left:lf}=match(),list=S.filter=='no'?no:rs;const un=visible().filter(d=>!d.read).length+order.length-S.got.length;const late=lf.map(d=>({d,p:prevHit(d.v,d.date,+d.total)}));
+()=>{const rs=rows(),no=rs.filter(r=>r.st=='no'),{left:lf}=match(),list=S.filter=='no'?no:rs;const late=lf.map(d=>({d,p:prevHit(d.v,d.date,+d.total)}));
 return`<div class="hd">${T(no.length?`カード明細${rs.length}件のうち、確認が必要なのは${no.length}件です`:`カード明細${rs.length}件、すべて確認できました`,no.length?'カード明細と領収書を自動で照合しました。赤い表示のところだけ選んでください。':'次は、会計ソフトに入れる仕訳を書き出します。')}<div class="a"><button class="b" data-a="master">店ごとの勘定科目</button>${no.length?'':'<button class="b p" data-go="3">次へ：仕訳を書き出す</button>'}</div></div>
-${un?`<p class="note" style="margin:0 0 14px">先に手順1と2を終えてください。まだ保存・読み取りをしていない書類が${un}件あります。</p>`:''}
+
 <div class="fl"><button data-f="all" aria-pressed="${S.filter!='no'}">すべて ${rs.length}</button><button data-f="no" aria-pressed="${S.filter=='no'}">確認が必要 ${no.length}</button></div>
 <div class="scroll"><table style="min-width:1080px"><tr><th>利用日</th><th>カード明細の店名</th><th class="n">金額</th><th>領収書</th><th>費用の種類</th><th style="width:190px">工事現場</th><th style="width:150px">勘定科目</th><th>照合の結果</th></tr>${list.map(r=>{const A=`data-row="${r.id}"`;
  if(r.etc){const g={};r.ts.forEach(t=>g[t.to]=(g[t.to]||0)+t.amt);return`<tr><td class="d">${md(r.date)}</td><td>${r.name}</td><td class="n">${yen(r.amt)}</td><td>${r.ts.length}件</td><td colspan="2">${Object.keys(g).map(k=>`${k=='販'?'販管費':SITES[k]} ${yen(g[k])}`).join('<br>')}</td><td>${r.acc}</td><td><button class="b" data-a="etc" aria-expanded="${S.open}">${S.open?'閉じる':'内訳'}</button></td></tr>`+(S.open==r.id||S.open===true?etcBox(r):'')}
@@ -140,7 +142,7 @@ const calc=()=>{const c=$('#c0');if(!c)return;const n=order.reduce((s,d)=>s+n1(d
 const draw=()=>{const rs=rows(),no=rs.filter(r=>r.st=='no').length,ds=visible(),q=ds.filter(d=>d.read&&issue(d)).length;
  const c=[`${S.got.length}/${order.length}`,`${ds.filter(d=>d.read).length}/${ds.length}`,ds.some(d=>!d.read)||S.got.length<order.length?'':no?`<span class="w">確認 ${no}</span>`:'<span>完了</span>',''];
  $('#nav').innerHTML=['請求書を保存','内容を読み取る','カード明細と照合','仕訳を書き出す'].map((t,i)=>`<button data-go="${i}" ${S.step==i?'aria-current="step"':''}><em>${i+1}</em><strong>${t}</strong><span>${c[i]}</span></button>`).join('');
- const sc=[...document.querySelectorAll('main .scroll')].map(e=>e.scrollLeft+','+e.scrollTop);$('#main').innerHTML=pages[S.step]();[...document.querySelectorAll('main .scroll')].forEach((e,i)=>{if(sc[i]){const[a,b]=sc[i].split(',');e.scrollLeft=a;e.scrollTop=b}});calc()};
+ const sc=[...document.querySelectorAll('main .scroll')].map(e=>e.scrollLeft+','+e.scrollTop);$('#main').innerHTML=S.step>1&&undone()?wall():pages[S.step]();[...document.querySelectorAll('main .scroll')].forEach((e,i)=>{if(sc[i]){const[a,b]=sc[i].split(',');e.scrollLeft=a;e.scrollTop=b}});calc()};
 
 /* ダイアログ */
 const dlg=$('#dlg');let cur='';
